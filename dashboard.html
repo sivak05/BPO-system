@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - BPO System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div class="admin-layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo" style="color: white; font-size: 1.25rem;">
+                    <i class="fa-solid fa-layer-group"></i> Nexus Admin
+                </div>
+            </div>
+            <ul class="sidebar-nav">
+                <li><a href="dashboard.html" class="active"><i class="fa-solid fa-chart-pie" style="width: 20px;"></i>
+                        Dashboard</a></li>
+                <li><a href="pages/employees.html"><i class="fa-solid fa-users" style="width: 20px;"></i> Employees</a>
+                </li>
+                <li><a href="pages/clients.html"><i class="fa-solid fa-building" style="width: 20px;"></i> Clients</a>
+                </li>
+                <li><a href="pages/projects.html"><i class="fa-solid fa-briefcase" style="width: 20px;"></i>
+                        Projects</a></li>
+                <li style="margin-top: 2rem;"><a href="#" id="logoutBtn" style="color: #ef4444;"><i
+                            class="fa-solid fa-arrow-right-from-bracket" style="width: 20px;"></i> Logout</a></li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="admin-content">
+            <header class="admin-header">
+                <div>
+                    <h2>Dashboard Overview</h2>
+                    <p style="color: var(--text-muted);">Welcome back to Nexus BPO Admin Panel.</p>
+                </div>
+            </header>
+
+            <div class="card-grid">
+                <div class="card" style="border-top: 4px solid var(--primary-color);">
+                    <i class="fa-solid fa-users card-icon"></i>
+                    <h3 class="card-title">Total Employees</h3>
+                    <div class="card-value" id="totalEmployees">--</div>
+                </div>
+                <div class="card" style="border-top: 4px solid #10b981;">
+                    <i class="fa-solid fa-building card-icon" style="color: #10b981;"></i>
+                    <h3 class="card-title">Total Clients</h3>
+                    <div class="card-value" id="totalClients">--</div>
+                </div>
+                <div class="card" style="border-top: 4px solid #8b5cf6;">
+                    <i class="fa-solid fa-briefcase card-icon" style="color: #8b5cf6;"></i>
+                    <h3 class="card-title">Total Projects</h3>
+                    <div class="card-value" id="totalProjects">--</div>
+                </div>
+            </div>
+
+            <div id="loadingOverlay" class="spinner-overlay">
+                <div class="spinner-lg"></div>
+                <h3 style="color: var(--primary-color);">Loading Data...</h3>
+            </div>
+
+            <div class="card">
+                <h3>Quick Actions</h3>
+                <div style="display: flex; gap: 1rem; margin-top: 1rem;">
+                    <a href="pages/employees.html" class="btn btn-primary">Add Employee</a>
+                    <a href="pages/projects.html" class="btn btn-primary" style="background: #8b5cf6;">New Project</a>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Supabase JS CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Setup logout btn and check if logged in
+            if (!localStorage.getItem('bpo_admin')) {
+                window.location.href = 'login.html';
+            }
+            // Logout logic
+            document.getElementById('logoutBtn').addEventListener('click', (e) => {
+                e.preventDefault();
+                localStorage.removeItem('bpo_admin');
+                window.location.href = 'login.html';
+            });
+
+            const loadingOverlay = document.getElementById('loadingOverlay');
+
+            const fetchMetrics = async () => {
+                loadingOverlay.classList.add('active');
+                try {
+                    const { count: empCount } = await db.from('employees').select('*', { count: 'exact', head: true });
+                    const { count: clipCount } = await db.from('clients').select('*', { count: 'exact', head: true });
+                    const { count: projCount } = await db.from('projects').select('*', { count: 'exact', head: true });
+
+                    document.getElementById('totalEmployees').textContent = empCount ?? 0;
+                    document.getElementById('totalClients').textContent = clipCount ?? 0;
+                    document.getElementById('totalProjects').textContent = projCount ?? 0;
+                } catch (err) {
+                    console.error("Error fetching dashboard stats", err);
+                } finally {
+                    loadingOverlay.classList.remove('active');
+                }
+            };
+
+            // Initial fetch
+            await fetchMetrics();
+
+            // Set up real-time subscription for live counts
+            db.channel('dashboard-metrics')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'employees' }, fetchMetrics)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'clients' }, fetchMetrics)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, fetchMetrics)
+                .subscribe();
+        });
+    </script>
+</body>
+
+</html>
